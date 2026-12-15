@@ -13,8 +13,10 @@ import { SkillOffer } from '../types';
 import {
   checkSlotOverlap,
   formatSlotDateTime,
+  getActiveLearnerBookingsCount,
   getAvailableSlots,
   getOfferRating,
+  MAX_ACTIVE_BOOKINGS,
 } from '../utils/skillswapEngine';
 import { Avatar } from './ui/Avatar';
 import { Modal } from './ui/Modal';
@@ -52,6 +54,8 @@ export const SkillDetailModal: React.FC<SkillDetailModalProps> = ({
   const isFullyBooked = availableSlots.length === 0;
   const rating = getOfferRating(offer);
   const hasEnoughCredits = activeCredits >= offer.creditCost;
+  const activeLearnerBookingsCount = getActiveLearnerBookingsCount(state.bookings, activeMember.id);
+  const atBookingLimit = activeLearnerBookingsCount >= MAX_ACTIVE_BOOKINGS;
 
   const selectedSlot = availableSlots.find((s) => s.id === selectedSlotId);
   const slotConflict = selectedSlot
@@ -215,6 +219,17 @@ export const SkillDetailModal: React.FC<SkillDetailModalProps> = ({
           </div>
         )}
 
+        {!isOwnOffer && !isFullyBooked && atBookingLimit && (
+          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E5484D]/8 border border-[#E5484D]/25 text-xs text-[#E5484D]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Maximum active booking limit reached ({activeLearnerBookingsCount}/{MAX_ACTIVE_BOOKINGS}{' '}
+              upcoming bookings). Complete or cancel an existing session in My Sessions before booking
+              another.
+            </span>
+          </div>
+        )}
+
         {!isOwnOffer && !isFullyBooked && !hasEnoughCredits && (
           <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E5484D]/8 border border-[#E5484D]/25 text-xs text-[#E5484D]">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -244,7 +259,7 @@ export const SkillDetailModal: React.FC<SkillDetailModalProps> = ({
           <div className="flex items-center gap-2 text-xs text-[#737B8C] dark:text-[#94A3B8]">
             <ShieldCheck className="w-4 h-4 text-[#16A36A] shrink-0" />
             <span>
-              Your balance: <strong className="text-[#171923] dark:text-[#F1F5F9] tabular-nums">{activeCredits} cr</strong> · Free cancel 2h+ ahead
+              Balance: <strong className="text-[#171923] dark:text-[#F1F5F9] tabular-nums">{activeCredits} cr</strong> · Active: <strong className="text-[#171923] dark:text-[#F1F5F9] tabular-nums">{activeLearnerBookingsCount}/{MAX_ACTIVE_BOOKINGS}</strong> · 2h+ full / &lt;2h 50% refund
             </span>
           </div>
 
@@ -258,7 +273,7 @@ export const SkillDetailModal: React.FC<SkillDetailModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={isOwnOffer || isFullyBooked || !hasEnoughCredits || Boolean(slotConflict)}
+              disabled={isOwnOffer || isFullyBooked || atBookingLimit || !hasEnoughCredits || Boolean(slotConflict)}
               onClick={handleBook}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] disabled:opacity-45 disabled:pointer-events-none text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
@@ -266,6 +281,8 @@ export const SkillDetailModal: React.FC<SkillDetailModalProps> = ({
               <span>
                 {isFullyBooked
                   ? 'Fully Booked'
+                  : atBookingLimit
+                  ? `Limit (${MAX_ACTIVE_BOOKINGS}/${MAX_ACTIVE_BOOKINGS})`
                   : `Book Session (${offer.creditCost} cr)`}
               </span>
             </button>

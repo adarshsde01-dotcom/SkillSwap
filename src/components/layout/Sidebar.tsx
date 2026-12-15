@@ -8,11 +8,8 @@ import {
   Trophy,
   Settings,
   ArrowLeft,
-  LogIn,
-  LogOut,
   X,
 } from 'lucide-react';
-import { useSkillSwap } from '../../context/SkillSwapContext';
 import { DashboardTab } from '../../types';
 import { BrandLogo } from '../ui/BrandLogo';
 
@@ -49,8 +46,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   upcomingCount,
   incomingMentorCount,
 }) => {
-  const { authUser, signOutAccount, setViewMode } = useSkillSwap();
-
   const navContent = (
     <div className="flex flex-col h-full bg-[#FFFFFF] dark:bg-[#121521] border-r border-[#E8EAF0] dark:border-[#23283B] w-[250px]">
       <div className="h-16 px-5 flex items-center justify-between border-b border-[#E8EAF0] dark:border-[#23283B] shrink-0">
@@ -118,31 +113,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       <div className="p-3 border-t border-[#E8EAF0] dark:border-[#23283B] space-y-1.5 shrink-0">
-        {authUser ? (
-          <button
-            type="button"
-            onClick={() => {
-              onCloseMobile();
-              void signOutAccount();
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#E5484D] hover:bg-[#E5484D]/8 transition-colors"
-          >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Sign Out</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              onCloseMobile();
-              setViewMode('signin');
-            }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#5146E5] dark:text-[#A5B4FC] hover:bg-[#5146E5]/8 transition-colors"
-          >
-            <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Sign In / Register</span>
-          </button>
-        )}
 
         <button
           type="button"

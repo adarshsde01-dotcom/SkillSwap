@@ -3,8 +3,6 @@ import {
   Bell,
   ChevronDown,
   Coins,
-  LogIn,
-  LogOut,
   Menu,
   Moon,
   Sun,
@@ -40,11 +38,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     state,
     activeMember,
     activeCredits,
-    authUser,
-    isDemoMode,
     switchMember,
-    signOutAccount,
-    setViewMode,
     theme,
     toggleTheme,
     markAllNotificationsRead,
@@ -197,12 +191,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        {/* Member Switcher & Account Menu */}
+        {/* Demo Member Selector Dropdown */}
         <div className="relative" ref={memberRef}>
           <button
             type="button"
             onClick={() => setMemberMenuOpen((v) => !v)}
-            aria-label="Switch member or account options"
+            aria-label="Select demo member"
+            title="Select Demo Member"
             className="inline-flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] hover:border-[#5146E5]/40 transition-colors"
           >
             <Avatar src={activeMember.avatarUrl} name={activeMember.name} size="sm" />
@@ -211,7 +206,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {activeMember.name}
               </p>
               <p className="text-[10px] text-[#737B8C] dark:text-[#94A3B8] leading-tight truncate max-w-[125px]">
-                {authUser && !isDemoMode ? authUser.email : 'Demo Member'}
+                Demo Member
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-[#737B8C] dark:text-[#94A3B8]" />
@@ -221,8 +216,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="absolute right-0 mt-2 w-76 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] shadow-xl z-40 overflow-hidden animate-panel-enter">
               <div className="px-4 py-2.5 border-b border-[#E8EAF0] dark:border-[#23283B] flex items-center justify-between">
                 <p className="text-xs font-semibold text-[#737B8C] dark:text-[#94A3B8]">
-                  Switch Member Workspace
+                  Select Demo Member
                 </p>
+                <span className="text-[11px] font-mono text-[#737B8C] dark:text-[#94A3B8]">
+                  {state.members.length} profiles
+                </span>
               </div>
               <div className="p-1.5 space-y-0.5 max-h-72 overflow-y-auto">
                 {state.members.map((member) => {
@@ -249,7 +247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             {member.name}
                           </p>
                           <p className="text-[11px] text-[#737B8C] dark:text-[#94A3B8] truncate">
-                            {member.id === authUser?.uid ? 'Signed-in Account' : member.department}
+                            {member.department}
                           </p>
                         </div>
                       </div>
@@ -259,34 +257,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
                   );
                 })}
-              </div>
-
-              <div className="p-2 border-t border-[#E8EAF0] dark:border-[#23283B] bg-[#F8F9FC]/70 dark:bg-[#191D2D]/50">
-                {authUser ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMemberMenuOpen(false);
-                      void signOutAccount();
-                    }}
-                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#E5484D] hover:bg-[#E5484D]/8 transition-colors"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMemberMenuOpen(false);
-                      setViewMode('signin');
-                    }}
-                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#5146E5] dark:text-[#A5B4FC] hover:bg-[#5146E5]/8 transition-colors"
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>Sign In / Create Account</span>
-                  </button>
-                )}
               </div>
             </div>
           )}

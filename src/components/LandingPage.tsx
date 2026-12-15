@@ -19,7 +19,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { AppViewMode, useSkillSwap } from '../context/SkillSwapContext';
+import { useSkillSwap } from '../context/SkillSwapContext';
 import { DashboardTab, SkillCategory } from '../types';
 import { getMentorStats } from '../utils/skillswapEngine';
 import { MentorCard } from './MentorCard';
@@ -28,7 +28,6 @@ import { BrandLogo } from './ui/BrandLogo';
 
 interface LandingPageProps {
   onEnterApp: (tab?: DashboardTab, categoryFilter?: SkillCategory | 'All') => void;
-  onNavigateAuth: (mode: Extract<AppViewMode, 'signin' | 'signup'>) => void;
 }
 
 const CATEGORY_CARDS: {
@@ -63,29 +62,26 @@ const CATEGORY_CARDS: {
   },
 ];
 
-export const LandingPage: React.FC<LandingPageProps> = ({
-  onEnterApp,
-  onNavigateAuth,
-}) => {
-  const { state, authUser, theme, toggleTheme } = useSkillSwap();
+export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
+  const { state, theme, toggleTheme } = useSkillSwap();
   const [swapFocus, setSwapFocus] = useState<'teach' | 'learn'>('teach');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const adarsh = state.members.find((m) => m.id === 'mem-adarsh') || state.members[0];
-  const ananya = state.members.find((m) => m.id === 'mem-ananya') || state.members[1];
-  const featuredMentors = ['mem-ananya', 'mem-kabir', 'mem-priya']
+  const aarav = state.members.find((m) => m.id === 'mem-aarav') || state.members[0];
+  const sneha = state.members.find((m) => m.id === 'mem-sneha') || state.members[3] || state.members[1];
+  const featuredMentors = ['mem-sneha', 'mem-rahul', 'mem-priya']
     .map((id) => state.members.find((m) => m.id === id))
     .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const testimonials = [
     {
-      member: state.members.find((m) => m.id === 'mem-kabir') || state.members[2],
+      member: state.members.find((m) => m.id === 'mem-rahul') || state.members[2],
       quote:
-        'Before SkillSwap, I spent weekends stuck on React state bugs alone. Trading two TypeScript code-review hours for Figma & cloud system sessions saved weeks of trial and error.',
+        'Before SkillSwap, I spent weekends stuck on React state bugs alone. Trading system design sessions for frontend & design reviews saved weeks of trial and error.',
       outcome: 'Completed 6 skill exchanges in 1 semester',
     },
     {
-      member: state.members.find((m) => m.id === 'mem-priya') || state.members[3],
+      member: state.members.find((m) => m.id === 'mem-priya') || state.members[1],
       quote:
         'Knowing every session is backed by a transparent credit ledger and a fair 2-hour cancellation policy made scheduling peer mentorship effortless across busy exam weeks.',
       outcome: 'Earned 14 credits mentoring UI architecture',
@@ -143,34 +139,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span>Roll No. 2601030110</span>
             </div>
 
-            {authUser ? (
-              <button
-                type="button"
-                onClick={() => onEnterApp('overview')}
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-              >
-                <span>Open Dashboard</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onNavigateAuth('signin')}
-                  className="hidden sm:inline-flex items-center px-3 py-2 text-sm font-medium text-[#171923] dark:text-[#F1F5F9] hover:text-[#5146E5] dark:hover:text-[#A5B4FC] transition-colors whitespace-nowrap shrink-0"
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigateAuth('signup')}
-                  className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium shadow-xs transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Get Started</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => onEnterApp('overview')}
+              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium shadow-xs transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Continue as Demo Member</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
 
             <button
               type="button"
@@ -199,26 +175,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 About
               </a>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  onNavigateAuth('signin');
+                  onEnterApp('overview');
                 }}
-                className="py-2.5 px-4 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] text-sm font-medium"
+                className="w-full py-2.5 px-4 rounded-lg bg-[#5146E5] text-white text-sm font-medium inline-flex items-center justify-center gap-2"
               >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onNavigateAuth('signup');
-                }}
-                className="py-2.5 px-4 rounded-lg bg-[#5146E5] text-white text-sm font-medium"
-              >
-                Get Started
+                <span>Continue as Demo Member</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -246,18 +213,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <button
                   type="button"
-                  onClick={() => onEnterApp('marketplace')}
+                  onClick={() => onEnterApp('overview')}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-semibold shadow-sm transition-all duration-150 whitespace-nowrap shrink-0"
                 >
-                  <span>Explore Marketplace</span>
+                  <span>Continue as Demo Member</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigateAuth('signin')}
+                  onClick={() => onEnterApp('marketplace')}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/50 text-[#171923] dark:text-[#F1F5F9] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  <span>Sign In / Demo</span>
+                  <span>Explore Marketplace</span>
                 </button>
               </div>
 
@@ -319,10 +286,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="mt-5 grid grid-cols-1 sm:grid-cols-11 gap-4 items-center">
                   <div className="sm:col-span-5 rounded-xl bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
                     <div className="flex items-center gap-3">
-                      <Avatar src={adarsh.avatarUrl} name={adarsh.name} size="md" />
+                      <Avatar src={aarav.avatarUrl} name={aarav.name} size="md" />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[#171923] dark:text-[#F1F5F9] truncate">
-                          {adarsh.name}
+                          {aarav.name}
                         </p>
                         <p className="text-[11px] text-[#737B8C] dark:text-[#94A3B8]">
                           {swapFocus === 'teach' ? 'Mentor · React & UI' : 'Learner · Applied ML'}
@@ -364,13 +331,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   <div className="sm:col-span-5 rounded-xl bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
                     <div className="flex items-center gap-3">
-                      <Avatar src={ananya.avatarUrl} name={ananya.name} size="md" />
+                      <Avatar src={sneha.avatarUrl} name={sneha.name} size="md" />
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[#171923] dark:text-[#F1F5F9] truncate">
-                          {ananya.name}
+                          {sneha.name}
                         </p>
                         <p className="text-[11px] text-[#737B8C] dark:text-[#94A3B8]">
-                          {swapFocus === 'teach' ? 'Learner · Frontend' : 'Mentor · Data Science'}
+                          {swapFocus === 'teach' ? 'Learner · Data & AI' : 'Mentor · Data Science'}
                         </p>
                       </div>
                     </div>
@@ -511,8 +478,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Transparent Ledger Integrity
                 </h3>
                 <p className="mt-2 text-sm text-[#737B8C] dark:text-[#94A3B8] leading-relaxed">
-                  Credits transfer upon completion, learners rate completed sessions once, and
-                  cancellations 2+ hours early auto-refund in full.
+                  Credits transfer upon completion after start time, learners rate once, and
+                  cancellations 2+ hours early refund 100% (50% rounded down under 2h).
                 </p>
               </div>
             </div>
@@ -660,10 +627,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigateAuth('signup')}
+                  onClick={() => onEnterApp('marketplace')}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] text-sm font-semibold text-[#171923] dark:text-[#F1F5F9] transition-colors"
                 >
-                  <span>Create Account</span>
+                  <span>Explore Marketplace</span>
                 </button>
               </div>
             </div>

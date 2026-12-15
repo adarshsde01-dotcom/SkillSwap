@@ -1,7 +1,11 @@
 import React from 'react';
 import { Calendar, Coins, Star } from 'lucide-react';
 import { Booking, Member } from '../types';
-import { formatSlotDateTime, isRefundEligible } from '../utils/skillswapEngine';
+import {
+  calculateCancellationRefund,
+  formatSlotDateTime,
+  isRefundEligible,
+} from '../utils/skillswapEngine';
 import { Avatar } from './ui/Avatar';
 import { StatusBadge } from './ui/StatusBadge';
 
@@ -21,6 +25,11 @@ export const SessionCard: React.FC<SessionCardProps> = ({
   onRate,
 }) => {
   const { eligible, hoursRemaining } = isRefundEligible(booking.slotStartISO);
+  const lateRefundPreview = calculateCancellationRefund(
+    booking.creditCost,
+    booking.slotStartISO,
+    roleLabel === 'Learner' ? 'mentor' : 'learner'
+  );
 
   return (
     <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -57,16 +66,20 @@ export const SessionCard: React.FC<SessionCardProps> = ({
           {booking.status === 'Cancelled' && (
             <p className="mt-2 text-xs text-[#737B8C] dark:text-[#94A3B8]">
               {booking.refundAmount && booking.refundAmount > 0
-                ? `Full refund of ${booking.refundAmount} credits issued to wallet.`
-                : 'Cancelled within 2 hours of start time — credits forfeited.'}
+                ? booking.refundAmount === booking.creditCost
+                  ? `Full refund of ${booking.refundAmount} ${booking.refundAmount === 1 ? 'credit' : 'credits'} issued to wallet.`
+                  : `50% partial refund of ${booking.refundAmount} ${booking.refundAmount === 1 ? 'credit' : 'credits'} issued to wallet (< 2h policy).`
+                : 'Cancelled within 2 hours of start time — 0 credits refunded (50% rounded down).'}
             </p>
           )}
 
           {booking.status === 'Upcoming' && onCancel && (
             <p className="mt-2 text-[11px] text-[#737B8C] dark:text-[#94A3B8]">
-              {eligible
+              {roleLabel === 'Learner'
+                ? `Mentor cancellation refunds full ${booking.creditCost} credits to the learner.`
+                : eligible
                 ? `Eligible for full ${booking.creditCost}-credit refund (${hoursRemaining}h before start).`
-                : `Starts in ${Math.max(0, hoursRemaining)}h — cancelling now forfeits credits (2h policy).`}
+                : `Starts in ${Math.max(0, hoursRemaining)}h — cancelling now refunds ${lateRefundPreview.refundAmount} ${lateRefundPreview.refundAmount === 1 ? 'credit' : 'credits'} (50% rounded down).`}
             </p>
           )}
         </div>

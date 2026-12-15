@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CalendarCheck2, Star } from 'lucide-react';
 import { useSkillSwap } from '../../context/SkillSwapContext';
 import { Booking, BookingStatus } from '../../types';
-import { isRefundEligible } from '../../utils/skillswapEngine';
+import { calculateCancellationRefund } from '../../utils/skillswapEngine';
 import { SessionCard } from '../SessionCard';
 import { ConfirmationDialog } from '../ui/ConfirmationDialog';
 import { EmptyState } from '../ui/EmptyState';
@@ -71,7 +71,13 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ onExploreMarketplace
     }
   };
 
-  const cancelRefundInfo = cancelTarget ? isRefundEligible(cancelTarget.slotStartISO) : null;
+  const cancelRefundInfo = cancelTarget
+    ? calculateCancellationRefund(
+        cancelTarget.creditCost,
+        cancelTarget.slotStartISO,
+        cancelTarget.mentorId === activeMember.id ? 'mentor' : 'learner'
+      )
+    : null;
 
   return (
     <div className="space-y-6">
@@ -167,12 +173,14 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ onExploreMarketplace
           cancelTarget && cancelRefundInfo
             ? cancelTarget.mentorId === activeMember.id
               ? `As mentor, cancelling refunds ${cancelTarget.creditCost} credits to the learner immediately.`
-              : cancelRefundInfo.eligible
-              ? `Eligible for full refund: Session starts in ${cancelRefundInfo.hoursRemaining} hours (≥ 2 hours). ${cancelTarget.creditCost} credits will return to your wallet.`
-              : `Late cancellation warning: Session starts in ${Math.max(
+              : cancelRefundInfo.eligibleForFull
+              ? `Eligible for full refund: Session starts in ${cancelRefundInfo.hoursRemaining} hours (≥ 2 hours). ${cancelRefundInfo.refundAmount} credits will return to your wallet.`
+              : `Late cancellation policy: Session starts in ${Math.max(
                   0,
                   cancelRefundInfo.hoursRemaining
-                )} hours (< 2 hours). Cancelling now forfeits ${cancelTarget.creditCost} credits.`
+                )} hours (< 2 hours). Cancelling now issues a 50% refund rounded down: ${cancelRefundInfo.refundAmount} ${
+                  cancelRefundInfo.refundAmount === 1 ? 'credit' : 'credits'
+                } will return to your wallet.`
             : undefined
         }
         confirmLabel="Cancel Session"

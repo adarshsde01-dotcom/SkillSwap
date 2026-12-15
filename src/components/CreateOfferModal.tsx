@@ -73,8 +73,16 @@ export const CreateOfferModal: React.FC<CreateOfferModalProps> = ({ isOpen, onCl
       setFormError('Please describe what learners will gain (at least 15 characters).');
       return;
     }
+    if (!Number.isInteger(creditCost) || creditCost < 1 || creditCost > 5) {
+      setFormError('Credit cost must be a whole number between 1 and 5.');
+      return;
+    }
     if (slots.length === 0) {
       setFormError('Add at least one available time slot.');
+      return;
+    }
+    if (slots.some((s) => isNaN(new Date(s.startISO).getTime()) || new Date(s.startISO).getTime() <= Date.now())) {
+      setFormError('All time slots must be scheduled in the future. Remove any expired slots.');
       return;
     }
 
@@ -114,6 +122,12 @@ export const CreateOfferModal: React.FC<CreateOfferModalProps> = ({ isOpen, onCl
     setTitle('');
     setDescription('');
     setOutcomeText('');
+    setCreditCost(2);
+    const nextDefaultLocal = defaultFutureDatetimeLocal(24);
+    const nextStart = new Date(nextDefaultLocal);
+    const nextEnd = new Date(nextStart.getTime() + 60 * 60 * 1000);
+    setSlotInput(nextDefaultLocal);
+    setSlots([{ startISO: nextStart.toISOString(), endISO: nextEnd.toISOString() }]);
     onClose();
   };
 
@@ -209,15 +223,23 @@ export const CreateOfferModal: React.FC<CreateOfferModalProps> = ({ isOpen, onCl
               htmlFor="offer-credits"
               className="block text-xs font-semibold text-[#737B8C] dark:text-[#94A3B8] mb-1.5"
             >
-              Credit Cost
+              Credit Cost (1–5)
             </label>
             <input
               id="offer-credits"
               type="number"
               min={1}
-              max={10}
+              max={5}
+              step={1}
               value={creditCost}
-              onChange={(e) => setCreditCost(Math.max(1, Math.min(10, Number(e.target.value))))}
+              onChange={(e) => {
+                const parsed = Math.round(Number(e.target.value));
+                if (isNaN(parsed)) {
+                  setCreditCost(1);
+                } else {
+                  setCreditCost(Math.max(1, Math.min(5, parsed)));
+                }
+              }}
               className="w-full h-10 px-3 rounded-xl bg-[#FFFFFF] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] text-sm text-[#171923] dark:text-[#F1F5F9] tabular-nums"
             />
           </div>

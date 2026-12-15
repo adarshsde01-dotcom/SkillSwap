@@ -1,26 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  browserLocalPersistence,
-  browserSessionPersistence,
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  setPersistence,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  updateProfile,
-  User,
-} from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { createSeedState } from '../data/seedData';
-import {
-  auth,
-  db,
-  googleProvider,
-  handleFirestoreError,
-  OperationType,
-} from '../lib/firebase';
 import {
   Booking,
   DashboardTab,
@@ -34,18 +13,23 @@ import {
   WalletTransaction,
 } from '../types';
 import {
+  calculateCancellationRefund,
   checkSlotOverlap,
   formatSlotDateTime,
   generateUniqueBookingId,
   generateUniqueTxnId,
+  getActiveLearnerBookingsCount,
   getMemberAvailableCredits,
-  isRefundEligible,
+  MAX_ACTIVE_BOOKINGS,
+  MAX_CREDIT_COST,
+  MIN_CREDIT_COST,
 } from '../utils/skillswapEngine';
 
 const STORAGE_KEY = 'skillswap_app_state_v1';
 const THEME_KEY = 'skillswap_theme';
+const NAV_KEY = 'skillswap_nav_v1';
 
-export type AppViewMode = 'landing' | 'signin' | 'signup' | 'app';
+export type AppViewMode = 'landing' | 'app';
 
 interface CreateOfferInput {
   title: string;
@@ -64,12 +48,6 @@ interface ActionResult {
   bookingId?: string;
 }
 
-interface AuthResult {
-  ok: boolean;
-  message: string;
-  code?: string;
-}
-
 interface SkillSwapContextValue {
   state: SkillSwapState;
   activeMember: Member;
@@ -83,15 +61,6 @@ interface SkillSwapContextValue {
   setActiveTab: (tab: DashboardTab) => void;
   isSwitchingMember: boolean;
   switchMember: (memberId: string) => void;
-  // Auth
-  authReady: boolean;
-  authUser: User | null;
-  isDemoMode: boolean;
-  signInWithEmail: (email: string, password: string, rememberMe: boolean) => Promise<AuthResult>;
-  signUpWithEmail: (fullName: string, email: string, password: string) => Promise<AuthResult>;
-  signInWithGoogle: () => Promise<AuthResult>;
-  sendPasswordReset: (email: string) => Promise<AuthResult>;
-  signOutAccount: () => Promise<void>;
   continueAsDemoMember: (tab?: DashboardTab) => void;
   // Business Logic
   bookSession: (offerId: string, slotId: string) => ActionResult;
@@ -116,14 +85,45 @@ function loadInitialState(): SkillSwapState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as SkillSwapState;
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.members) && Array.isArray(parsed.offers)) {
+      if (
+        parsed &&
+        parsed.version === 3 &&
+        Array.isArray(parsed.members) &&
+        parsed.members.length === 4 &&
+        Array.isArray(parsed.offers)
+      ) {
         return parsed;
       }
     }
   } catch {
-    // Fallback to clean seed state
+    // Fallback to clean v3 demo seed state
   }
   return createSeedState();
+}
+
+function loadInitialNav(): { viewMode: AppViewMode; activeTab: DashboardTab } {
+  try {
+    const raw = localStorage.getItem(NAV_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { viewMode?: AppViewMode; activeTab?: DashboardTab };
+      const validView: AppViewMode = parsed.viewMode === 'app' ? 'app' : 'landing';
+      const validTabs: DashboardTab[] = [
+        'overview',
+        'marketplace',
+        'wallet',
+        'sessions',
+        'mentor',
+        'leaderboard',
+        'settings',
+      ];
+      const validTab: DashboardTab =
+        parsed.activeTab && validTabs.includes(parsed.activeTab) ? parsed.activeTab : 'overview';
+      return { viewMode: validView, activeTab: validTab };
+    }
+  } catch {
+    // ignore
+  }
+  return { viewMode: 'landing', activeTab: 'overview' };
 }
 
 function loadInitialTheme(): ThemeMode {
@@ -136,47 +136,14 @@ function loadInitialTheme(): ThemeMode {
   return 'light';
 }
 
-function mapFirebaseAuthError(error: unknown): { message: string; code?: string } {
-  const err = error as { code?: string; message?: string };
-  const code = err?.code || '';
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return { code, message: 'Incorrect email address or password. Please try again.' };
-    case 'auth/invalid-email':
-      return { code, message: 'Please enter a valid email address.' };
-    case 'auth/email-already-in-use':
-      return { code, message: 'An account with this email already exists. Try signing in instead.' };
-    case 'auth/weak-password':
-      return { code, message: 'Password is too weak. Use at least 8 characters with letters and numbers.' };
-    case 'auth/too-many-requests':
-      return { code, message: 'Too many attempts. Please wait a moment and try again.' };
-    case 'auth/popup-closed-by-user':
-      return { code, message: 'Google sign-in window was closed before completing.' };
-    case 'auth/operation-not-allowed':
-      return {
-        code,
-        message:
-          'Email/Password sign-in is not yet enabled in your Firebase Console (Authentication → Sign-in method). You can enable it there, sign in with Google, or Continue as Demo Member.',
-      };
-    case 'auth/network-request-failed':
-      return { code, message: 'Network error. Check your connection and try again.' };
-    default:
-      return { code, message: err?.message || 'Authentication failed. Please try again.' };
-  }
-}
-
 export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<SkillSwapState>(loadInitialState);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
-  const [viewMode, setViewMode] = useState<AppViewMode>('landing');
-  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [initialNav] = useState(loadInitialNav);
+  const [viewMode, setViewMode] = useState<AppViewMode>(initialNav.viewMode);
+  const [activeTab, setActiveTab] = useState<DashboardTab>(initialNav.activeTab);
   const [isSwitchingMember, setIsSwitchingMember] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [authReady, setAuthReady] = useState(false);
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState(true);
 
   useEffect(() => {
     try {
@@ -185,6 +152,14 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // Ignore storage quota issues
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAV_KEY, JSON.stringify({ viewMode, activeTab }));
+    } catch {
+      // ignore
+    }
+  }, [viewMode, activeTab]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -199,123 +174,6 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // ignore
     }
   }, [theme]);
-
-  // Sync Firebase Authenticated User into SkillSwap member roster & ledger safely
-  const syncAuthenticatedUserToState = useCallback((user: User, customDisplayName?: string) => {
-    const uid = user.uid;
-    const displayName = (customDisplayName || user.displayName || user.email?.split('@')[0] || 'SkillSwap Member').trim();
-
-    setState((prev) => {
-      const existingMember = prev.members.find((m) => m.id === uid);
-      const hasAnyTxn = prev.transactions.some((t) => t.memberId === uid);
-
-      let nextMembers = prev.members;
-      if (!existingMember) {
-        const newMember: Member = {
-          id: uid,
-          name: displayName,
-          role: 'SkillSwap Member',
-          department: 'Community Exchange',
-          avatarUrl: user.photoURL || '',
-          bio: 'Verified SkillSwap member exchanging skills through time credits.',
-          skillsLearning: ['Peer Mentorship'],
-          joinedDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-        };
-        nextMembers = [newMember, ...prev.members];
-      } else if (customDisplayName && existingMember.name !== customDisplayName) {
-        nextMembers = prev.members.map((m) =>
-          m.id === uid ? { ...m, name: customDisplayName } : m
-        );
-      }
-
-      let nextTxns = prev.transactions;
-      if (!hasAnyTxn) {
-        const starterTxn: WalletTransaction = {
-          id: generateUniqueTxnId(prev.transactions),
-          memberId: uid,
-          type: 'welcome_bonus',
-          relatedSessionTitle: 'SkillSwap Member Welcome Credit Grant',
-          timestampISO: new Date().toISOString(),
-          amount: 10,
-          status: 'Completed',
-        };
-        nextTxns = [starterTxn, ...prev.transactions];
-      }
-
-      return {
-        ...prev,
-        activeMemberId: uid,
-        members: nextMembers,
-        transactions: nextTxns,
-      };
-    });
-  }, []);
-
-  const persistUserProfileToFirestore = useCallback(
-    async (user: User, displayName: string, acceptedTerms: boolean) => {
-      const uid = user.uid;
-      const publicPath = `users/${uid}/public/profile`;
-      const privatePath = `users/${uid}/private/info`;
-
-      try {
-        const publicRef = doc(db, 'users', uid, 'public', 'profile');
-        await setDoc(
-          publicRef,
-          {
-            uid,
-            displayName: displayName.slice(0, 80),
-            role: 'SkillSwap Member',
-            department: 'Community Exchange',
-            bio: 'Verified SkillSwap member exchanging skills through time credits.',
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, publicPath);
-      }
-
-      try {
-        const privateRef = doc(db, 'users', uid, 'private', 'info');
-        const existingSnap = await getDoc(privateRef);
-        if (!existingSnap.exists()) {
-          await setDoc(privateRef, {
-            uid,
-            email: (user.email || '').slice(0, 160),
-            acceptedTerms,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(
-            privateRef,
-            {
-              uid,
-              email: (user.email || '').slice(0, 160),
-              acceptedTerms,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, privatePath);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-      if (user) {
-        setIsDemoMode(false);
-        syncAuthenticatedUserToState(user);
-      }
-    });
-    return unsubscribe;
-  }, [syncAuthenticatedUserToState]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -340,132 +198,10 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setThemeState(mode);
   }, []);
 
-  const signInWithEmail = useCallback(
-    async (email: string, password: string, rememberMe: boolean): Promise<AuthResult> => {
-      try {
-        await setPersistence(
-          auth,
-          rememberMe ? browserLocalPersistence : browserSessionPersistence
-        );
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        setIsDemoMode(false);
-        syncAuthenticatedUserToState(cred.user);
-        setActiveTab('overview');
-        setViewMode('app');
-        pushToast({
-          type: 'success',
-          title: 'Signed in successfully',
-          message: `Welcome back, ${cred.user.displayName || cred.user.email}.`,
-        });
-        return { ok: true, message: 'Signed in successfully.' };
-      } catch (error) {
-        const mapped = mapFirebaseAuthError(error);
-        return { ok: false, message: mapped.message, code: mapped.code };
-      }
-    },
-    [syncAuthenticatedUserToState, pushToast]
-  );
-
-  const signUpWithEmail = useCallback(
-    async (fullName: string, email: string, password: string): Promise<AuthResult> => {
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        await updateProfile(cred.user, { displayName: fullName.trim() });
-        try {
-          await persistUserProfileToFirestore(cred.user, fullName.trim(), true);
-        } catch {
-          // Firestore profile write logged by handleFirestoreError; continue session cleanly
-        }
-        setIsDemoMode(false);
-        syncAuthenticatedUserToState(cred.user, fullName.trim());
-        setActiveTab('overview');
-        setViewMode('app');
-        pushToast({
-          type: 'success',
-          title: 'Account created',
-          message: `Welcome to SkillSwap, ${fullName.trim()}! 10 starter credits added.`,
-        });
-        return { ok: true, message: 'Account created successfully.' };
-      } catch (error) {
-        const mapped = mapFirebaseAuthError(error);
-        return { ok: false, message: mapped.message, code: mapped.code };
-      }
-    },
-    [persistUserProfileToFirestore, syncAuthenticatedUserToState, pushToast]
-  );
-
-  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const displayName = cred.user.displayName || cred.user.email?.split('@')[0] || 'Member';
-      try {
-        await persistUserProfileToFirestore(cred.user, displayName, true);
-      } catch {
-        // Firestore profile write logged
-      }
-      setIsDemoMode(false);
-      syncAuthenticatedUserToState(cred.user, displayName);
-      setActiveTab('overview');
-      setViewMode('app');
-      pushToast({
-        type: 'success',
-        title: 'Signed in with Google',
-        message: `Welcome, ${displayName}.`,
-      });
-      return { ok: true, message: 'Signed in with Google.' };
-    } catch (error) {
-      const mapped = mapFirebaseAuthError(error);
-      return { ok: false, message: mapped.message, code: mapped.code };
-    }
-  }, [persistUserProfileToFirestore, syncAuthenticatedUserToState, pushToast]);
-
-  const sendPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
-    try {
-      await sendPasswordResetEmail(auth, email.trim());
-      return {
-        ok: true,
-        message: `Password reset link sent to ${email.trim()}. Check your inbox.`,
-      };
-    } catch (error) {
-      const mapped = mapFirebaseAuthError(error);
-      return { ok: false, message: mapped.message, code: mapped.code };
-    }
+  const continueAsDemoMember = useCallback((tab: DashboardTab = 'overview') => {
+    setActiveTab(tab);
+    setViewMode('app');
   }, []);
-
-  const signOutAccount = useCallback(async () => {
-    try {
-      await signOut(auth);
-    } catch {
-      // ignore
-    }
-    setIsDemoMode(true);
-    setState((prev) => ({
-      ...prev,
-      activeMemberId: prev.members.find((m) => m.id === 'mem-adarsh')?.id || prev.members[0].id,
-    }));
-    setViewMode('signin');
-    pushToast({
-      type: 'info',
-      title: 'Signed out',
-      message: 'You have been signed out safely.',
-    });
-  }, [pushToast]);
-
-  const continueAsDemoMember = useCallback(
-    (tab: DashboardTab = 'overview') => {
-      setIsDemoMode(true);
-      setState((prev) => {
-        const isCurrentDemo = prev.activeMemberId.startsWith('mem-');
-        return {
-          ...prev,
-          activeMemberId: isCurrentDemo ? prev.activeMemberId : 'mem-adarsh',
-        };
-      });
-      setActiveTab(tab);
-      setViewMode('app');
-    },
-    []
-  );
 
   const activeMember = useMemo(() => {
     return state.members.find((m) => m.id === state.activeMemberId) || state.members[0];
@@ -487,7 +223,7 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         pushToast({
           type: 'info',
           title: `Switched to ${target.name}`,
-          message: 'Dashboard, wallet ledger, and mentor desk updated.',
+          message: 'Credit wallet, marketplace eligibility, sessions, and mentor desk updated.',
         });
       }, 150);
     },
@@ -512,6 +248,14 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (new Date(slot.startISO).getTime() <= Date.now()) {
         return { ok: false, message: 'This time slot is in the past.' };
+      }
+
+      const activeBookingsCount = getActiveLearnerBookingsCount(state.bookings, activeMember.id);
+      if (activeBookingsCount >= MAX_ACTIVE_BOOKINGS) {
+        return {
+          ok: false,
+          message: `Maximum active booking limit (${MAX_ACTIVE_BOOKINGS}) reached. Complete or cancel an upcoming session before booking another.`,
+        };
       }
 
       const currentBalance = getMemberAvailableCredits(state.transactions, activeMember.id);
@@ -646,13 +390,14 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       const nowISO = new Date().toISOString();
-      const { eligible } = isRefundEligible(booking.slotStartISO);
-      const shouldRefund = initiatedBy === 'mentor' || eligible;
-      const refundAmount = shouldRefund ? booking.creditCost : 0;
+      const { refundAmount, isFullRefund } = calculateCancellationRefund(
+        booking.creditCost,
+        booking.slotStartISO,
+        initiatedBy
+      );
 
       const updatedTransactions = [...state.transactions];
-      if (shouldRefund) {
-        const refundTxnId = generateUniqueTxnId(updatedTransactions);
+      if (isFullRefund) {
         for (let i = 0; i < updatedTransactions.length; i++) {
           if (
             updatedTransactions[i].relatedBookingId === booking.id &&
@@ -661,12 +406,16 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             updatedTransactions[i] = { ...updatedTransactions[i], status: 'Refunded' };
           }
         }
+      }
+
+      if (refundAmount > 0) {
+        const refundTxnId = generateUniqueTxnId(updatedTransactions);
         updatedTransactions.unshift({
           id: refundTxnId,
           memberId: booking.learnerId,
           type: 'cancellation_refund',
           relatedBookingId: booking.id,
-          relatedSessionTitle: `Refund: ${booking.skillTitle}`,
+          relatedSessionTitle: `${isFullRefund ? 'Refund' : 'Partial Refund (50%)'}: ${booking.skillTitle}`,
           timestampISO: nowISO,
           amount: refundAmount,
           status: 'Completed',
@@ -701,10 +450,16 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           {
             id: `notif-${Date.now()}-c`,
             memberId: booking.learnerId,
-            title: shouldRefund ? 'Session cancelled & refunded' : 'Late cancellation processed',
-            message: shouldRefund
+            title: isFullRefund
+              ? 'Session cancelled & refunded'
+              : refundAmount > 0
+              ? 'Late cancellation — 50% refund issued'
+              : 'Late cancellation processed',
+            message: isFullRefund
               ? `${booking.skillTitle} (${booking.id}) cancelled. ${refundAmount} credits refunded.`
-              : `${booking.skillTitle} (${booking.id}) cancelled under 2 hours before start. No credit refund.`,
+              : refundAmount > 0
+              ? `${booking.skillTitle} (${booking.id}) cancelled under 2 hours before start. 50% refund (${refundAmount} ${refundAmount === 1 ? 'credit' : 'credits'}) issued.`
+              : `${booking.skillTitle} (${booking.id}) cancelled under 2 hours before start. 50% rounded down = 0 credits refunded.`,
             timestampISO: nowISO,
             read: false,
             kind: 'refund',
@@ -713,15 +468,21 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ],
       }));
 
-      if (shouldRefund) {
+      if (isFullRefund) {
         return {
           ok: true,
-          message: `Session ${booking.id} cancelled. ${refundAmount} credits refunded to wallet.`,
+          message: `Session ${booking.id} cancelled. Full refund of ${refundAmount} ${refundAmount === 1 ? 'credit' : 'credits'} issued to wallet.`,
+        };
+      }
+      if (refundAmount > 0) {
+        return {
+          ok: true,
+          message: `Session ${booking.id} cancelled within 2 hours of start. 50% refund (${refundAmount} ${refundAmount === 1 ? 'credit' : 'credits'}, rounded down) issued.`,
         };
       }
       return {
         ok: true,
-        message: `Session ${booking.id} cancelled within 2 hours of start. Credits forfeited per 2-hour policy.`,
+        message: `Session ${booking.id} cancelled within 2 hours of start. 50% of 1 credit rounded down is 0 credits refunded.`,
       };
     },
     [state.bookings, state.transactions, activeMember.id]
@@ -736,6 +497,12 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       if (booking.mentorId !== activeMember.id) {
         return { ok: false, message: 'Only the mentor can mark this session completed.' };
+      }
+      if (Date.now() < new Date(booking.slotStartISO).getTime()) {
+        return {
+          ok: false,
+          message: 'Cannot complete a session before its scheduled start time.',
+        };
       }
 
       const nowISO = new Date().toISOString();
@@ -802,7 +569,7 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (booking.rating !== undefined) {
         return { ok: false, message: 'You have already rated this session.' };
       }
-      if (rating < 1 || rating > 5) {
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
         return { ok: false, message: 'Rating must be between 1 and 5 stars.' };
       }
 
@@ -856,8 +623,29 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!input.title.trim() || !input.description.trim()) {
         return { ok: false, message: 'Please provide both a skill title and description.' };
       }
+      if (
+        !Number.isInteger(input.creditCost) ||
+        input.creditCost < MIN_CREDIT_COST ||
+        input.creditCost > MAX_CREDIT_COST
+      ) {
+        return {
+          ok: false,
+          message: `Credit cost must be a whole number between ${MIN_CREDIT_COST} and ${MAX_CREDIT_COST}.`,
+        };
+      }
       if (input.slots.length === 0) {
-        return { ok: false, message: 'Please add at least one upcoming time slot.' };
+        return { ok: false, message: 'Please add at least one valid future time slot.' };
+      }
+      const nowMs = Date.now();
+      for (const s of input.slots) {
+        const startMs = new Date(s.startISO).getTime();
+        const endMs = new Date(s.endISO).getTime();
+        if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs || startMs <= nowMs) {
+          return {
+            ok: false,
+            message: 'All offer availability slots must be valid dates scheduled in the future.',
+          };
+        }
       }
 
       const nowISO = new Date().toISOString();
@@ -958,11 +746,10 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const resetDemoData = useCallback(() => {
     const fresh = createSeedState();
     setState(fresh);
-    setIsDemoMode(true);
     pushToast({
       type: 'info',
       title: 'Demo workspace reset',
-      message: 'All balances, offers, bookings, and ledger entries restored.',
+      message: 'All demo members, offers, bookings, and ledger entries restored.',
     });
   }, [pushToast]);
 
@@ -979,14 +766,6 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActiveTab,
     isSwitchingMember,
     switchMember,
-    authReady,
-    authUser,
-    isDemoMode,
-    signInWithEmail,
-    signUpWithEmail,
-    signInWithGoogle,
-    sendPasswordReset,
-    signOutAccount,
     continueAsDemoMember,
     bookSession,
     cancelBooking,

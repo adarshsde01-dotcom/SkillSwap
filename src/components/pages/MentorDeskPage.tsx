@@ -154,6 +154,7 @@ export const MentorDeskPage: React.FC<MentorDeskPageProps> = ({ onOpenCreateOffe
                 <tbody className="divide-y divide-[#E8EAF0] dark:divide-[#23283B] text-sm">
                   {incomingBookings.map((booking) => {
                     const learner = state.members.find((m) => m.id === booking.learnerId);
+                    const hasStarted = Date.now() >= new Date(booking.slotStartISO).getTime();
                     return (
                       <tr key={booking.id}>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -196,11 +197,17 @@ export const MentorDeskPage: React.FC<MentorDeskPageProps> = ({ onOpenCreateOffe
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
+                              disabled={!hasStarted}
+                              title={
+                                hasStarted
+                                  ? 'Mark session completed and earn credits'
+                                  : 'Session cannot be completed before its scheduled start time'
+                              }
                               onClick={() => handleCompleteSession(booking)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16A36A] hover:bg-[#15803D] text-white text-xs font-medium transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16A36A] hover:bg-[#15803D] disabled:opacity-45 disabled:pointer-events-none text-white text-xs font-medium transition-colors"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Mark Completed</span>
+                              <span>{hasStarted ? 'Mark Completed' : 'Not Started'}</span>
                             </button>
                             <button
                               type="button"

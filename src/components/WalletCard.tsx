@@ -32,7 +32,7 @@ export const WalletCard: React.FC<WalletCardProps> = ({
           </div>
           <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-[#737B8C] dark:text-[#94A3B8]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#16A36A] shrink-0" aria-hidden="true" />
-            <span>2-hour advance cancellation guarantees 100% credit refund</span>
+            <span>100% refund 2h+ ahead · 50% refund (rounded down) under 2h</span>
           </p>
         </div>
 

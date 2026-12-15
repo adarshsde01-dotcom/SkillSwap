@@ -5,6 +5,18 @@ import {
 } from '../types';
 
 export const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+export const MIN_CREDIT_COST = 1;
+export const MAX_CREDIT_COST = 5;
+export const MAX_ACTIVE_BOOKINGS = 3;
+
+export function getActiveLearnerBookingsCount(
+  bookings: Booking[],
+  memberId: string
+): number {
+  return bookings.filter(
+    (b) => b.learnerId === memberId && b.status === 'Upcoming'
+  ).length;
+}
 
 export function getMemberTransactions(
   transactions: WalletTransaction[],
@@ -106,24 +118,55 @@ export function isRefundEligible(
   };
 }
 
+export function calculateCancellationRefund(
+  creditCost: number,
+  slotStartISO: string,
+  initiatedBy: 'learner' | 'mentor' = 'learner',
+  nowMs: number = Date.now()
+): {
+  refundAmount: number;
+  isFullRefund: boolean;
+  eligibleForFull: boolean;
+  msRemaining: number;
+  hoursRemaining: number;
+} {
+  const { eligible, msRemaining, hoursRemaining } = isRefundEligible(slotStartISO, nowMs);
+  if (initiatedBy === 'mentor' || eligible) {
+    return {
+      refundAmount: creditCost,
+      isFullRefund: true,
+      eligibleForFull: eligible,
+      msRemaining,
+      hoursRemaining,
+    };
+  }
+  return {
+    refundAmount: Math.floor(creditCost * 0.5),
+    isFullRefund: false,
+    eligibleForFull: false,
+    msRemaining,
+    hoursRemaining,
+  };
+}
+
 export function generateUniqueBookingId(existingBookings: Booking[]): string {
   const existingIds = new Set(existingBookings.map((b) => b.id));
-  let attempt = '';
-  do {
+  for (let i = 0; i < 1000; i++) {
     const randomNum = Math.floor(1000 + Math.random() * 9000);
-    attempt = `BK-2612-${randomNum}`;
-  } while (existingIds.has(attempt));
-  return attempt;
+    const attempt = `BK-2612-${randomNum}`;
+    if (!existingIds.has(attempt)) return attempt;
+  }
+  return `BK-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 }
 
 export function generateUniqueTxnId(existingTxns: WalletTransaction[]): string {
   const existingIds = new Set(existingTxns.map((t) => t.id));
-  let attempt = '';
-  do {
+  for (let i = 0; i < 1000; i++) {
     const randomNum = Math.floor(1000 + Math.random() * 9000);
-    attempt = `TXN-${randomNum}`;
-  } while (existingIds.has(attempt));
-  return attempt;
+    const attempt = `TXN-${randomNum}`;
+    if (!existingIds.has(attempt)) return attempt;
+  }
+  return `TXN-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 }
 
 export function getOfferRating(offer: SkillOffer): number {
