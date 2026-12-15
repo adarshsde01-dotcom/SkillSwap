@@ -3,6 +3,8 @@ import {
   Bell,
   ChevronDown,
   Coins,
+  LogIn,
+  LogOut,
   Menu,
   Moon,
   Sun,
@@ -38,7 +40,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     state,
     activeMember,
     activeCredits,
+    authUser,
+    isDemoMode,
     switchMember,
+    signOutAccount,
+    setViewMode,
     theme,
     toggleTheme,
     markAllNotificationsRead,
@@ -70,13 +76,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-[#FFFFFF]/95 dark:bg-[#121521]/95 backdrop-blur-sm border-b border-[#E8EAF0] dark:border-[#23283B] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-20 h-16 bg-[#FFFFFF]/95 dark:bg-[#121521]/95 backdrop-blur-md border-b border-[#E8EAF0] dark:border-[#23283B] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileSidebar}
           aria-label="Open navigation menu"
-          className="lg:hidden p-2 -ml-1.5 rounded-lg text-[#737B8C] hover:text-[#171923] hover:bg-[#F7F8FC] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] dark:hover:bg-[#191D2D]"
+          className="lg:hidden p-2 -ml-1.5 rounded-lg text-[#737B8C] hover:text-[#171923] hover:bg-[#F8F9FC] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] dark:hover:bg-[#191D2D]"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -92,17 +98,28 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Live Wallet Quick Link */}
         <button
           type="button"
           onClick={() => onNavigateTab('wallet')}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F7F8FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/40 text-xs font-semibold text-[#171923] dark:text-[#F1F5F9] tabular-nums transition-colors whitespace-nowrap shrink-0"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/40 text-xs font-semibold text-[#171923] dark:text-[#F1F5F9] tabular-nums transition-colors whitespace-nowrap shrink-0"
           title="View Credit Wallet"
         >
           <Coins className="w-3.5 h-3.5 text-[#5146E5] dark:text-[#A5B4FC]" aria-hidden="true" />
           <span>{activeCredits} credits</span>
         </button>
+
+        {/* Student Roll Number Badge (visible on all pages & screen sizes) */}
+        <div
+          title="Adarsh Sharma · Roll No. 2601030110"
+          className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-[#5146E5]/[0.07] dark:bg-[#635BFF]/15 border border-[#5146E5]/20 dark:border-[#635BFF]/30 text-[11px] sm:text-xs font-mono font-semibold text-[#5146E5] dark:text-[#A5B4FC] tabular-nums whitespace-nowrap shrink-0"
+        >
+          <span className="hidden xl:inline font-sans font-medium text-[#171923] dark:text-[#F1F5F9]">
+            Adarsh Sharma ·
+          </span>
+          <span>Roll No. 2601030110</span>
+        </div>
 
         {/* Theme Toggle */}
         <button
@@ -110,7 +127,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="p-2 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] text-[#737B8C] hover:text-[#171923] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors shrink-0"
+          className="p-1.5 sm:p-2 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] text-[#737B8C] hover:text-[#171923] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors shrink-0"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
@@ -121,7 +138,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={() => setNotifOpen((v) => !v)}
             aria-label="Notifications"
-            className="relative p-2 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] text-[#737B8C] hover:text-[#171923] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors shrink-0"
+            className="relative p-1.5 sm:p-2 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] text-[#737B8C] hover:text-[#171923] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] transition-colors shrink-0"
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
@@ -180,34 +197,34 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
         </div>
 
-        {/* Member Switcher Dropdown */}
+        {/* Member Switcher & Account Menu */}
         <div className="relative" ref={memberRef}>
           <button
             type="button"
             onClick={() => setMemberMenuOpen((v) => !v)}
-            aria-label="Switch demo member"
+            aria-label="Switch member or account options"
             className="inline-flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#191D2D] hover:border-[#5146E5]/40 transition-colors"
           >
             <Avatar src={activeMember.avatarUrl} name={activeMember.name} size="sm" />
             <div className="hidden md:block text-left min-w-0">
-              <p className="text-xs font-semibold text-[#171923] dark:text-[#F1F5F9] leading-tight truncate max-w-[120px]">
+              <p className="text-xs font-semibold text-[#171923] dark:text-[#F1F5F9] leading-tight truncate max-w-[125px]">
                 {activeMember.name}
               </p>
-              <p className="text-[10px] text-[#737B8C] dark:text-[#94A3B8] leading-tight truncate max-w-[120px]">
-                Switch Member
+              <p className="text-[10px] text-[#737B8C] dark:text-[#94A3B8] leading-tight truncate max-w-[125px]">
+                {authUser && !isDemoMode ? authUser.email : 'Demo Member'}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-[#737B8C] dark:text-[#94A3B8]" />
           </button>
 
           {memberMenuOpen && (
-            <div className="absolute right-0 mt-2 w-72 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] shadow-xl z-40 overflow-hidden animate-panel-enter">
-              <div className="px-4 py-2.5 border-b border-[#E8EAF0] dark:border-[#23283B]">
+            <div className="absolute right-0 mt-2 w-76 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] shadow-xl z-40 overflow-hidden animate-panel-enter">
+              <div className="px-4 py-2.5 border-b border-[#E8EAF0] dark:border-[#23283B] flex items-center justify-between">
                 <p className="text-xs font-semibold text-[#737B8C] dark:text-[#94A3B8]">
-                  Demo Member Account
+                  Switch Member Workspace
                 </p>
               </div>
-              <div className="p-1.5 space-y-0.5">
+              <div className="p-1.5 space-y-0.5 max-h-72 overflow-y-auto">
                 {state.members.map((member) => {
                   const credits = getMemberAvailableCredits(state.transactions, member.id);
                   const isCurrent = member.id === activeMember.id;
@@ -222,7 +239,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
                         isCurrent
                           ? 'bg-[#5146E5]/10 dark:bg-[#635BFF]/15'
-                          : 'hover:bg-[#F7F8FC] dark:hover:bg-[#191D2D]'
+                          : 'hover:bg-[#F8F9FC] dark:hover:bg-[#191D2D]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -232,7 +249,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             {member.name}
                           </p>
                           <p className="text-[11px] text-[#737B8C] dark:text-[#94A3B8] truncate">
-                            {member.department}
+                            {member.id === authUser?.uid ? 'Signed-in Account' : member.department}
                           </p>
                         </div>
                       </div>
@@ -242,6 +259,34 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="p-2 border-t border-[#E8EAF0] dark:border-[#23283B] bg-[#F8F9FC]/70 dark:bg-[#191D2D]/50">
+                {authUser ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMemberMenuOpen(false);
+                      void signOutAccount();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#E5484D] hover:bg-[#E5484D]/8 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMemberMenuOpen(false);
+                      setViewMode('signin');
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#5146E5] dark:text-[#A5B4FC] hover:bg-[#5146E5]/8 transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Sign In / Create Account</span>
+                  </button>
+                )}
               </div>
             </div>
           )}

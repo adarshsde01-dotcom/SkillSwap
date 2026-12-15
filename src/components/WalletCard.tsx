@@ -15,7 +15,7 @@ export const WalletCard: React.FC<WalletCardProps> = ({
   memberName,
 }) => {
   return (
-    <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-6">
+    <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-[#737B8C] dark:text-[#94A3B8]">

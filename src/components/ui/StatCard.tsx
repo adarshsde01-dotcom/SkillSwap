@@ -30,9 +30,9 @@ export const StatCard: React.FC<StatCardProps> = ({
     <Wrapper
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 transition-all duration-150 ${
+      className={`w-full text-left bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all duration-150 ${
         onClick
-          ? 'hover:border-[#5146E5]/40 dark:hover:border-[#635BFF]/50 hover:-translate-y-0.5 cursor-pointer'
+          ? 'hover:border-[#5146E5]/40 dark:hover:border-[#635BFF]/50 hover:shadow-sm hover:-translate-y-0.5 cursor-pointer'
           : ''
       }`}
     >

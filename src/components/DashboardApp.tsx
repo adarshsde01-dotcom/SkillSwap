@@ -78,7 +78,7 @@ export const DashboardApp: React.FC<DashboardAppProps> = ({
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#F7F8FC] dark:bg-[#0B0D14] text-[#171923] dark:text-[#F1F5F9]">
+    <div className="min-h-screen bg-[#F8F9FC] dark:bg-[#0B0D14] text-[#171923] dark:text-[#F1F5F9]">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}

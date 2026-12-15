@@ -23,7 +23,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({
   const { eligible, hoursRemaining } = isRefundEligible(booking.slotStartISO);
 
   return (
-    <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div className="flex items-start gap-3.5 min-w-0">
         <Avatar src={counterpart?.avatarUrl} name={counterpart?.name || 'Member'} size="md" />
         <div className="min-w-0">

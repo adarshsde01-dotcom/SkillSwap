@@ -19,7 +19,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useSkillSwap } from '../context/SkillSwapContext';
+import { AppViewMode, useSkillSwap } from '../context/SkillSwapContext';
 import { DashboardTab, SkillCategory } from '../types';
 import { getMentorStats } from '../utils/skillswapEngine';
 import { MentorCard } from './MentorCard';
@@ -28,6 +28,7 @@ import { BrandLogo } from './ui/BrandLogo';
 
 interface LandingPageProps {
   onEnterApp: (tab?: DashboardTab, categoryFilter?: SkillCategory | 'All') => void;
+  onNavigateAuth: (mode: Extract<AppViewMode, 'signin' | 'signup'>) => void;
 }
 
 const CATEGORY_CARDS: {
@@ -62,24 +63,29 @@ const CATEGORY_CARDS: {
   },
 ];
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
-  const { state, theme, toggleTheme } = useSkillSwap();
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onEnterApp,
+  onNavigateAuth,
+}) => {
+  const { state, authUser, theme, toggleTheme } = useSkillSwap();
   const [swapFocus, setSwapFocus] = useState<'teach' | 'learn'>('teach');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const adarsh = state.members[0];
-  const ananya = state.members[1];
-  const featuredMentors = [state.members[1], state.members[2], state.members[3]];
+  const adarsh = state.members.find((m) => m.id === 'mem-adarsh') || state.members[0];
+  const ananya = state.members.find((m) => m.id === 'mem-ananya') || state.members[1];
+  const featuredMentors = ['mem-ananya', 'mem-kabir', 'mem-priya']
+    .map((id) => state.members.find((m) => m.id === id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const testimonials = [
     {
-      member: state.members[2],
+      member: state.members.find((m) => m.id === 'mem-kabir') || state.members[2],
       quote:
         'Before SkillSwap, I spent weekends stuck on React state bugs alone. Trading two TypeScript code-review hours for Figma & cloud system sessions saved weeks of trial and error.',
       outcome: 'Completed 6 skill exchanges in 1 semester',
     },
     {
-      member: state.members[3],
+      member: state.members.find((m) => m.id === 'mem-priya') || state.members[3],
       quote:
         'Knowing every session is backed by a transparent credit ledger and a fair 2-hour cancellation policy made scheduling peer mentorship effortless across busy exam weeks.',
       outcome: 'Earned 14 credits mentoring UI architecture',
@@ -87,10 +93,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F8FC] dark:bg-[#0B0D14] text-[#171923] dark:text-[#F1F5F9]">
-      {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B0D14]/95 backdrop-blur-sm border-b border-[#E8EAF0] dark:border-[#23283B]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <div className="min-h-screen bg-[#F8F9FC] dark:bg-[#0B0D14] text-[#171923] dark:text-[#F1F5F9]">
+      {/* Clean 3-Zone Top Bar */}
+      <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B0D14]/95 backdrop-blur-md border-b border-[#E8EAF0] dark:border-[#23283B]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
           <a
             href="#top"
             className="whitespace-nowrap shrink-0"
@@ -99,7 +105,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
             <BrandLogo />
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#737B8C] dark:text-[#94A3B8]">
+          <nav className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-medium text-[#737B8C] dark:text-[#94A3B8]">
             <a
               href="#explore"
               className="hover:text-[#171923] dark:hover:text-[#F1F5F9] transition-colors whitespace-nowrap shrink-0"
@@ -126,15 +132,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onEnterApp('overview')}
-              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div
+              title="Adarsh Sharma · Roll No. 2601030110"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-[#5146E5]/[0.07] dark:bg-[#635BFF]/15 border border-[#5146E5]/20 dark:border-[#635BFF]/30 text-[11px] sm:text-xs font-mono font-semibold text-[#5146E5] dark:text-[#A5B4FC] tabular-nums whitespace-nowrap shrink-0"
             >
-              <span>Get Started</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+              <span className="hidden xl:inline font-sans font-medium text-[#171923] dark:text-[#F1F5F9]">
+                Adarsh Sharma ·
+              </span>
+              <span>Roll No. 2601030110</span>
+            </div>
+
+            {authUser ? (
+              <button
+                type="button"
+                onClick={() => onEnterApp('overview')}
+                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Open Dashboard</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigateAuth('signin')}
+                  className="hidden sm:inline-flex items-center px-3 py-2 text-sm font-medium text-[#171923] dark:text-[#F1F5F9] hover:text-[#5146E5] dark:hover:text-[#A5B4FC] transition-colors whitespace-nowrap shrink-0"
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateAuth('signup')}
+                  className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-medium shadow-xs transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>Get Started</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -163,16 +199,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 About
               </a>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onEnterApp('overview');
-              }}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#5146E5] text-white text-sm font-medium"
-            >
-              Get Started
-            </button>
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigateAuth('signin');
+                }}
+                className="py-2.5 px-4 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] text-sm font-medium"
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigateAuth('signup');
+                }}
+                className="py-2.5 px-4 rounded-lg bg-[#5146E5] text-white text-sm font-medium"
+              >
+                Get Started
+              </button>
+            </div>
           </div>
         )}
       </header>
@@ -183,7 +231,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold tracking-wide text-[#5146E5] dark:text-[#A5B4FC]">
-                Peer-to-Peer Campus Skill Exchange · Time-Credit Economy
+                Peer-to-Peer Skill Exchange · Built by Adarsh Sharma (Roll No. 2601030110)
               </p>
 
               <h1 className="mt-4 font-display text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-[#171923] dark:text-[#F1F5F9] leading-[1.08] [text-wrap:balance]">
@@ -199,17 +247,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 <button
                   type="button"
                   onClick={() => onEnterApp('marketplace')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-semibold transition-all duration-150 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-semibold shadow-sm transition-all duration-150 whitespace-nowrap shrink-0"
                 >
                   <span>Explore Marketplace</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
-                <a
-                  href="#how-it-works"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#737B8C]/40 text-[#171923] dark:text-[#F1F5F9] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                <button
+                  type="button"
+                  onClick={() => onNavigateAuth('signin')}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/50 text-[#171923] dark:text-[#F1F5F9] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  <span>How It Works</span>
-                </a>
+                  <span>Sign In / Demo</span>
+                </button>
               </div>
 
               <div className="mt-8 pt-6 border-t border-[#E8EAF0] dark:border-[#23283B] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#737B8C] dark:text-[#94A3B8]">
@@ -230,7 +279,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
 
             {/* Interactive Knowledge Exchange Visual */}
             <div className="lg:col-span-6">
-              <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-2xl p-5 sm:p-6 shadow-sm">
+              <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(16,24,40,0.04)]">
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E8EAF0] dark:border-[#23283B]">
                   <div>
                     <p className="text-xs font-semibold text-[#737B8C] dark:text-[#94A3B8]">
@@ -240,7 +289,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                       1:1 Time-Credit Flow
                     </p>
                   </div>
-                  <div className="inline-flex p-1 rounded-lg bg-[#F7F8FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B]">
+                  <div className="inline-flex p-1 rounded-lg bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B]">
                     <button
                       type="button"
                       onClick={() => setSwapFocus('teach')}
@@ -268,8 +317,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
 
                 {/* Connected Two-Student Diagram */}
                 <div className="mt-5 grid grid-cols-1 sm:grid-cols-11 gap-4 items-center">
-                  {/* Student A */}
-                  <div className="sm:col-span-5 rounded-xl bg-[#F7F8FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
+                  <div className="sm:col-span-5 rounded-xl bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
                     <div className="flex items-center gap-3">
                       <Avatar src={adarsh.avatarUrl} name={adarsh.name} size="md" />
                       <div className="min-w-0">
@@ -303,7 +351,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                     </div>
                   </div>
 
-                  {/* Center Swap Bridge */}
                   <div className="sm:col-span-1 flex sm:flex-col items-center justify-center gap-1.5 py-1">
                     <button
                       type="button"
@@ -315,8 +362,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                     </button>
                   </div>
 
-                  {/* Student B */}
-                  <div className="sm:col-span-5 rounded-xl bg-[#F7F8FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
+                  <div className="sm:col-span-5 rounded-xl bg-[#F8F9FC] dark:bg-[#191D2D] border border-[#E8EAF0] dark:border-[#23283B] p-4">
                     <div className="flex items-center gap-3">
                       <Avatar src={ananya.avatarUrl} name={ananya.name} size="md" />
                       <div className="min-w-0">
@@ -346,17 +392,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                   </div>
                 </div>
 
-                {/* Bottom Skill Strip */}
                 <div className="mt-4 pt-4 border-t border-[#E8EAF0] dark:border-[#23283B] flex flex-wrap items-center justify-between gap-3 text-xs text-[#737B8C] dark:text-[#94A3B8]">
                   <span className="tabular-nums">
-                    Active Marketplace Offers: <strong className="text-[#171923] dark:text-[#F1F5F9]">{state.offers.length}</strong>
+                    Active Marketplace Offers:{' '}
+                    <strong className="text-[#171923] dark:text-[#F1F5F9]">
+                      {state.offers.length}
+                    </strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => onEnterApp('overview')}
                     className="font-semibold text-[#5146E5] dark:text-[#A5B4FC] hover:underline inline-flex items-center gap-1"
                   >
-                    <span>Open interactive workspace</span>
+                    <span>Open demo workspace</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -366,7 +414,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
 
           {/* 4-Column Platform Statistics Strip */}
           <div className="mt-14 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5">
+            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <p className="text-xs font-medium text-[#737B8C] dark:text-[#94A3B8]">
                 Active Skill Offers
               </p>
@@ -377,7 +425,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 Across 5 skill tracks
               </p>
             </div>
-            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5">
+            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <p className="text-xs font-medium text-[#737B8C] dark:text-[#94A3B8]">
                 Time-Credit Parity
               </p>
@@ -388,7 +436,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 Hour taught = hour earned
               </p>
             </div>
-            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5">
+            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <p className="text-xs font-medium text-[#737B8C] dark:text-[#94A3B8]">
                 Mentor Quality Score
               </p>
@@ -399,7 +447,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 Verified learner ratings
               </p>
             </div>
-            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5">
+            <div className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
               <p className="text-xs font-medium text-[#737B8C] dark:text-[#94A3B8]">
                 Refund Protection
               </p>
@@ -413,7 +461,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           </div>
         </section>
 
-        {/* How It Works in Three Steps */}
+        {/* How It Works */}
         <section
           id="how-it-works"
           className="border-t border-[#E8EAF0] dark:border-[#23283B] bg-[#FFFFFF] dark:bg-[#121521]"
@@ -429,7 +477,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
             </div>
 
             <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="rounded-xl bg-[#F7F8FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
+              <div className="rounded-xl bg-[#F8F9FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
                 <span className="font-mono text-xs font-semibold text-[#5146E5] dark:text-[#A5B4FC]">
                   01. Teach & Earn
                 </span>
@@ -442,7 +490,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-[#F7F8FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
+              <div className="rounded-xl bg-[#F8F9FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
                 <span className="font-mono text-xs font-semibold text-[#3878F6] dark:text-[#93C5FD]">
                   02. Book Without Conflicts
                 </span>
@@ -455,7 +503,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 </p>
               </div>
 
-              <div className="rounded-xl bg-[#F7F8FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
+              <div className="rounded-xl bg-[#F8F9FC] dark:bg-[#0B0D14] border border-[#E8EAF0] dark:border-[#23283B] p-6">
                 <span className="font-mono text-xs font-semibold text-[#16A36A] dark:text-[#4ADE80]">
                   03. Settle & Rate
                 </span>
@@ -501,7 +549,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                   key={item.category}
                   type="button"
                   onClick={() => onEnterApp('marketplace', item.category)}
-                  className="text-left group bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/50 dark:hover:border-[#635BFF]/60 rounded-xl p-5 transition-all duration-150 hover:-translate-y-0.5"
+                  className="text-left group bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/50 dark:hover:border-[#635BFF]/60 rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-all duration-150 hover:-translate-y-0.5"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="w-9 h-9 rounded-lg bg-[#5146E5]/10 dark:bg-[#635BFF]/15 text-[#5146E5] dark:text-[#A5B4FC] flex items-center justify-center">
@@ -524,7 +572,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
             <button
               type="button"
               onClick={() => onEnterApp('mentor')}
-              className="text-left group bg-[#5146E5] hover:bg-[#4338CA] text-white rounded-xl p-5 transition-colors flex flex-col justify-between"
+              className="text-left group bg-[#5146E5] hover:bg-[#4338CA] text-white rounded-xl p-5 shadow-sm transition-colors flex flex-col justify-between"
             >
               <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center">
                 <Sparkles className="w-[18px] h-[18px]" />
@@ -601,14 +649,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 SkillSwap replaces informal favor-trading with a deterministic time-credit ledger,
                 conflict-free calendar slots, and clear accountability rules.
               </p>
-              <div className="mt-6">
+              <div className="mt-6 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => onEnterApp('overview')}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5146E5] hover:bg-[#4338CA] text-white text-sm font-semibold transition-colors"
                 >
                   <BookOpen className="w-4 h-4" />
-                  <span>Launch Dashboard</span>
+                  <span>Continue as Demo Member</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateAuth('signup')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] text-sm font-semibold text-[#171923] dark:text-[#F1F5F9] transition-colors"
+                >
+                  <span>Create Account</span>
                 </button>
               </div>
             </div>
@@ -617,7 +672,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
               {testimonials.map((item) => (
                 <div
                   key={item.member.id}
-                  className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-6 flex flex-col justify-between"
+                  className="bg-[#FFFFFF] dark:bg-[#121521] border border-[#E8EAF0] dark:border-[#23283B] rounded-xl p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center gap-1 text-amber-400">
@@ -661,16 +716,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           <div className="flex flex-wrap items-center gap-6 text-xs text-[#737B8C] dark:text-[#94A3B8]">
             <div>
               <span className="font-semibold text-[#171923] dark:text-[#F1F5F9]">
-                Built by Adarsh Sharma
+                Name: Adarsh Sharma
               </span>
               <span className="mx-2" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">Roll No. 2601030110</span>
+              <span className="font-mono tabular-nums font-medium text-[#171923] dark:text-[#F1F5F9]">
+                Roll Number: 2601030110
+              </span>
             </div>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] text-[#171923] dark:text-[#F1F5F9] hover:bg-[#F7F8FC] dark:hover:bg-[#191D2D] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8EAF0] dark:border-[#23283B] text-[#171923] dark:text-[#F1F5F9] hover:bg-[#F8F9FC] dark:hover:bg-[#191D2D] transition-colors"
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
               <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>

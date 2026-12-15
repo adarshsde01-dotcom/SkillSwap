@@ -29,8 +29,8 @@ export const SkillCard: React.FC<SkillCardProps> = ({
       onClick={() => onSelect(offer)}
       className={`group w-full text-left flex flex-col justify-between rounded-xl border p-5 transition-all duration-150 ${
         isFullyBooked
-          ? 'bg-[#F7F8FC]/80 dark:bg-[#121521]/60 border-[#E8EAF0] dark:border-[#23283B] opacity-75 hover:opacity-95'
-          : 'bg-[#FFFFFF] dark:bg-[#121521] border-[#E8EAF0] dark:border-[#23283B] hover:border-[#5146E5]/50 dark:hover:border-[#635BFF]/60 hover:-translate-y-0.5'
+          ? 'bg-[#F8F9FC]/90 dark:bg-[#121521]/60 border-[#E8EAF0] dark:border-[#23283B] opacity-75 hover:opacity-95'
+          : 'bg-[#FFFFFF] dark:bg-[#121521] border-[#E8EAF0] dark:border-[#23283B] shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:shadow-sm hover:border-[#5146E5]/50 dark:hover:border-[#635BFF]/60 hover:-translate-y-0.5'
       }`}
     >
       <div>

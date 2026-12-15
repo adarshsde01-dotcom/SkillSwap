@@ -1,5 +1,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  User,
+} from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { createSeedState } from '../data/seedData';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from '../lib/firebase';
 import {
   Booking,
   DashboardTab,
@@ -24,6 +45,8 @@ import {
 const STORAGE_KEY = 'skillswap_app_state_v1';
 const THEME_KEY = 'skillswap_theme';
 
+export type AppViewMode = 'landing' | 'signin' | 'signup' | 'app';
+
 interface CreateOfferInput {
   title: string;
   category: SkillCategory;
@@ -41,6 +64,12 @@ interface ActionResult {
   bookingId?: string;
 }
 
+interface AuthResult {
+  ok: boolean;
+  message: string;
+  code?: string;
+}
+
 interface SkillSwapContextValue {
   state: SkillSwapState;
   activeMember: Member;
@@ -48,12 +77,23 @@ interface SkillSwapContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
-  viewMode: 'landing' | 'app';
-  setViewMode: (mode: 'landing' | 'app') => void;
+  viewMode: AppViewMode;
+  setViewMode: (mode: AppViewMode) => void;
   activeTab: DashboardTab;
   setActiveTab: (tab: DashboardTab) => void;
   isSwitchingMember: boolean;
   switchMember: (memberId: string) => void;
+  // Auth
+  authReady: boolean;
+  authUser: User | null;
+  isDemoMode: boolean;
+  signInWithEmail: (email: string, password: string, rememberMe: boolean) => Promise<AuthResult>;
+  signUpWithEmail: (fullName: string, email: string, password: string) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<AuthResult>;
+  sendPasswordReset: (email: string) => Promise<AuthResult>;
+  signOutAccount: () => Promise<void>;
+  continueAsDemoMember: (tab?: DashboardTab) => void;
+  // Business Logic
   bookSession: (offerId: string, slotId: string) => ActionResult;
   cancelBooking: (bookingId: string, initiatedBy?: 'learner' | 'mentor') => ActionResult;
   completeBooking: (bookingId: string) => ActionResult;
@@ -96,13 +136,47 @@ function loadInitialTheme(): ThemeMode {
   return 'light';
 }
 
+function mapFirebaseAuthError(error: unknown): { message: string; code?: string } {
+  const err = error as { code?: string; message?: string };
+  const code = err?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return { code, message: 'Incorrect email address or password. Please try again.' };
+    case 'auth/invalid-email':
+      return { code, message: 'Please enter a valid email address.' };
+    case 'auth/email-already-in-use':
+      return { code, message: 'An account with this email already exists. Try signing in instead.' };
+    case 'auth/weak-password':
+      return { code, message: 'Password is too weak. Use at least 8 characters with letters and numbers.' };
+    case 'auth/too-many-requests':
+      return { code, message: 'Too many attempts. Please wait a moment and try again.' };
+    case 'auth/popup-closed-by-user':
+      return { code, message: 'Google sign-in window was closed before completing.' };
+    case 'auth/operation-not-allowed':
+      return {
+        code,
+        message:
+          'Email/Password sign-in is not yet enabled in your Firebase Console (Authentication → Sign-in method). You can enable it there, sign in with Google, or Continue as Demo Member.',
+      };
+    case 'auth/network-request-failed':
+      return { code, message: 'Network error. Check your connection and try again.' };
+    default:
+      return { code, message: err?.message || 'Authentication failed. Please try again.' };
+  }
+}
+
 export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<SkillSwapState>(loadInitialState);
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
-  const [viewMode, setViewMode] = useState<'landing' | 'app'>('landing');
+  const [viewMode, setViewMode] = useState<AppViewMode>('landing');
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [isSwitchingMember, setIsSwitchingMember] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(true);
 
   useEffect(() => {
     try {
@@ -125,6 +199,123 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // ignore
     }
   }, [theme]);
+
+  // Sync Firebase Authenticated User into SkillSwap member roster & ledger safely
+  const syncAuthenticatedUserToState = useCallback((user: User, customDisplayName?: string) => {
+    const uid = user.uid;
+    const displayName = (customDisplayName || user.displayName || user.email?.split('@')[0] || 'SkillSwap Member').trim();
+
+    setState((prev) => {
+      const existingMember = prev.members.find((m) => m.id === uid);
+      const hasAnyTxn = prev.transactions.some((t) => t.memberId === uid);
+
+      let nextMembers = prev.members;
+      if (!existingMember) {
+        const newMember: Member = {
+          id: uid,
+          name: displayName,
+          role: 'SkillSwap Member',
+          department: 'Community Exchange',
+          avatarUrl: user.photoURL || '',
+          bio: 'Verified SkillSwap member exchanging skills through time credits.',
+          skillsLearning: ['Peer Mentorship'],
+          joinedDate: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        };
+        nextMembers = [newMember, ...prev.members];
+      } else if (customDisplayName && existingMember.name !== customDisplayName) {
+        nextMembers = prev.members.map((m) =>
+          m.id === uid ? { ...m, name: customDisplayName } : m
+        );
+      }
+
+      let nextTxns = prev.transactions;
+      if (!hasAnyTxn) {
+        const starterTxn: WalletTransaction = {
+          id: generateUniqueTxnId(prev.transactions),
+          memberId: uid,
+          type: 'welcome_bonus',
+          relatedSessionTitle: 'SkillSwap Member Welcome Credit Grant',
+          timestampISO: new Date().toISOString(),
+          amount: 10,
+          status: 'Completed',
+        };
+        nextTxns = [starterTxn, ...prev.transactions];
+      }
+
+      return {
+        ...prev,
+        activeMemberId: uid,
+        members: nextMembers,
+        transactions: nextTxns,
+      };
+    });
+  }, []);
+
+  const persistUserProfileToFirestore = useCallback(
+    async (user: User, displayName: string, acceptedTerms: boolean) => {
+      const uid = user.uid;
+      const publicPath = `users/${uid}/public/profile`;
+      const privatePath = `users/${uid}/private/info`;
+
+      try {
+        const publicRef = doc(db, 'users', uid, 'public', 'profile');
+        await setDoc(
+          publicRef,
+          {
+            uid,
+            displayName: displayName.slice(0, 80),
+            role: 'SkillSwap Member',
+            department: 'Community Exchange',
+            bio: 'Verified SkillSwap member exchanging skills through time credits.',
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, publicPath);
+      }
+
+      try {
+        const privateRef = doc(db, 'users', uid, 'private', 'info');
+        const existingSnap = await getDoc(privateRef);
+        if (!existingSnap.exists()) {
+          await setDoc(privateRef, {
+            uid,
+            email: (user.email || '').slice(0, 160),
+            acceptedTerms,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(
+            privateRef,
+            {
+              uid,
+              email: (user.email || '').slice(0, 160),
+              acceptedTerms,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, privatePath);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      if (user) {
+        setIsDemoMode(false);
+        syncAuthenticatedUserToState(user);
+      }
+    });
+    return unsubscribe;
+  }, [syncAuthenticatedUserToState]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -149,6 +340,133 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setThemeState(mode);
   }, []);
 
+  const signInWithEmail = useCallback(
+    async (email: string, password: string, rememberMe: boolean): Promise<AuthResult> => {
+      try {
+        await setPersistence(
+          auth,
+          rememberMe ? browserLocalPersistence : browserSessionPersistence
+        );
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        setIsDemoMode(false);
+        syncAuthenticatedUserToState(cred.user);
+        setActiveTab('overview');
+        setViewMode('app');
+        pushToast({
+          type: 'success',
+          title: 'Signed in successfully',
+          message: `Welcome back, ${cred.user.displayName || cred.user.email}.`,
+        });
+        return { ok: true, message: 'Signed in successfully.' };
+      } catch (error) {
+        const mapped = mapFirebaseAuthError(error);
+        return { ok: false, message: mapped.message, code: mapped.code };
+      }
+    },
+    [syncAuthenticatedUserToState, pushToast]
+  );
+
+  const signUpWithEmail = useCallback(
+    async (fullName: string, email: string, password: string): Promise<AuthResult> => {
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await updateProfile(cred.user, { displayName: fullName.trim() });
+        try {
+          await persistUserProfileToFirestore(cred.user, fullName.trim(), true);
+        } catch {
+          // Firestore profile write logged by handleFirestoreError; continue session cleanly
+        }
+        setIsDemoMode(false);
+        syncAuthenticatedUserToState(cred.user, fullName.trim());
+        setActiveTab('overview');
+        setViewMode('app');
+        pushToast({
+          type: 'success',
+          title: 'Account created',
+          message: `Welcome to SkillSwap, ${fullName.trim()}! 10 starter credits added.`,
+        });
+        return { ok: true, message: 'Account created successfully.' };
+      } catch (error) {
+        const mapped = mapFirebaseAuthError(error);
+        return { ok: false, message: mapped.message, code: mapped.code };
+      }
+    },
+    [persistUserProfileToFirestore, syncAuthenticatedUserToState, pushToast]
+  );
+
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const displayName = cred.user.displayName || cred.user.email?.split('@')[0] || 'Member';
+      try {
+        await persistUserProfileToFirestore(cred.user, displayName, true);
+      } catch {
+        // Firestore profile write logged
+      }
+      setIsDemoMode(false);
+      syncAuthenticatedUserToState(cred.user, displayName);
+      setActiveTab('overview');
+      setViewMode('app');
+      pushToast({
+        type: 'success',
+        title: 'Signed in with Google',
+        message: `Welcome, ${displayName}.`,
+      });
+      return { ok: true, message: 'Signed in with Google.' };
+    } catch (error) {
+      const mapped = mapFirebaseAuthError(error);
+      return { ok: false, message: mapped.message, code: mapped.code };
+    }
+  }, [persistUserProfileToFirestore, syncAuthenticatedUserToState, pushToast]);
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      return {
+        ok: true,
+        message: `Password reset link sent to ${email.trim()}. Check your inbox.`,
+      };
+    } catch (error) {
+      const mapped = mapFirebaseAuthError(error);
+      return { ok: false, message: mapped.message, code: mapped.code };
+    }
+  }, []);
+
+  const signOutAccount = useCallback(async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore
+    }
+    setIsDemoMode(true);
+    setState((prev) => ({
+      ...prev,
+      activeMemberId: prev.members.find((m) => m.id === 'mem-adarsh')?.id || prev.members[0].id,
+    }));
+    setViewMode('signin');
+    pushToast({
+      type: 'info',
+      title: 'Signed out',
+      message: 'You have been signed out safely.',
+    });
+  }, [pushToast]);
+
+  const continueAsDemoMember = useCallback(
+    (tab: DashboardTab = 'overview') => {
+      setIsDemoMode(true);
+      setState((prev) => {
+        const isCurrentDemo = prev.activeMemberId.startsWith('mem-');
+        return {
+          ...prev,
+          activeMemberId: isCurrentDemo ? prev.activeMemberId : 'mem-adarsh',
+        };
+      });
+      setActiveTab(tab);
+      setViewMode('app');
+    },
+    []
+  );
+
   const activeMember = useMemo(() => {
     return state.members.find((m) => m.id === state.activeMemberId) || state.members[0];
   }, [state.members, state.activeMemberId]);
@@ -171,7 +489,7 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           title: `Switched to ${target.name}`,
           message: 'Dashboard, wallet ledger, and mentor desk updated.',
         });
-      }, 160);
+      }, 150);
     },
     [state.activeMemberId, state.members, pushToast]
   );
@@ -329,14 +647,12 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const nowISO = new Date().toISOString();
       const { eligible } = isRefundEligible(booking.slotStartISO);
-      // Mentor-initiated cancellation always refunds the learner; learner-initiated follows exact 2-hour rule.
       const shouldRefund = initiatedBy === 'mentor' || eligible;
       const refundAmount = shouldRefund ? booking.creditCost : 0;
 
       const updatedTransactions = [...state.transactions];
       if (shouldRefund) {
         const refundTxnId = generateUniqueTxnId(updatedTransactions);
-        // Mark original debit as Refunded if present, and append explicit refund ledger entry
         for (let i = 0; i < updatedTransactions.length; i++) {
           if (
             updatedTransactions[i].relatedBookingId === booking.id &&
@@ -642,6 +958,7 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const resetDemoData = useCallback(() => {
     const fresh = createSeedState();
     setState(fresh);
+    setIsDemoMode(true);
     pushToast({
       type: 'info',
       title: 'Demo workspace reset',
@@ -662,6 +979,15 @@ export const SkillSwapProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActiveTab,
     isSwitchingMember,
     switchMember,
+    authReady,
+    authUser,
+    isDemoMode,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    sendPasswordReset,
+    signOutAccount,
+    continueAsDemoMember,
     bookSession,
     cancelBooking,
     completeBooking,
