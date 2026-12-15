@@ -18,7 +18,7 @@
 2. [Problem Statement](#2-problem-statement)
 3. [Key Features](#3-key-features)
 4. [Technology Stack](#4-technology-stack)
-5. [Application Screenshots](#5-application-screenshots)
+5. [Application Views](#5-application-views)
 6. [How the Application Works](#6-how-the-application-works)
 7. [Demo Members](#7-demo-members)
 8. [Credit System and Booking Rules](#8-credit-system-and-booking-rules)
@@ -102,17 +102,15 @@ SkillSwap solves this by replacing monetary fees with a deterministic **time-cre
 
 ---
 
-## 5. Application Screenshots
+## 5. Application Views
 
-> Replace the placeholder paths below with captured screenshots before final submission.
-
-| View | Preview Placeholder | Description |
+| View | Primary Component | Description |
 | :--- | :--- | :--- |
-| **Landing Page** | `![Landing Page](docs/screenshots/landing-page.png)` | Hero section, interactive 1:1 exchange preview, stats, categories, and Continue as Demo Member CTA |
-| **Dashboard Overview** | `![Dashboard Overview](docs/screenshots/dashboard-overview.png)` | KPI cards, upcoming sessions, recent ledger activity, and recommendations |
-| **Skill Marketplace** | `![Skill Marketplace](docs/screenshots/marketplace.png)` | Search, filters, 12 skill cards, and slot booking modal |
-| **Credit Wallet** | `![Credit Wallet](docs/screenshots/wallet-ledger.png)` | Balance summary, color-coded ledger table, and CSV export |
-| **My Sessions & Mentor Desk** | `![Sessions & Mentor Desk](docs/screenshots/sessions-mentor-desk.png)` | Segmented session tabs, 2-hour refund confirmation, and offer creation |
+| **Landing Page** | `LandingPage` | Hero section, interactive 1:1 exchange preview, stats, skill categories, featured mentors, and Continue as Demo Member CTA |
+| **Dashboard Overview** | `OverviewPage` | KPI cards, upcoming sessions, recent ledger activity, and skill recommendations |
+| **Skill Marketplace** | `MarketplacePage` | Search, category/level filters, sorting, skill cards, and slot booking modal |
+| **Credit Wallet** | `WalletPage` | Balance summary, color-coded ledger table, transaction filters, and CSV export |
+| **My Sessions & Mentor Desk** | `SessionsPage` / `MentorDeskPage` | Segmented session tabs, 2-hour refund confirmation, one-time ratings, and offer creation |
 
 ---
 
@@ -166,13 +164,13 @@ All state transitions in `src/utils/skillswapEngine.ts` and `src/context/SkillSw
 ## 9. Installation and Setup Instructions
 
 ### Prerequisites
-- **Node.js** `v18+` (recommended `v20+`)
+- **Node.js** `20.19+` or `22.12+`
 - **npm** `v9+`
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/skillswap.git
-cd skillswap
+git clone https://github.com/adarshsde01-dotcom/SkillSwap.git
+cd SkillSwap
 ```
 
 ### 2. Install Dependencies
@@ -219,7 +217,7 @@ SkillSwap builds to a static production bundle (`dist/`) ready for **Vercel**, *
 
 ## 12. Live Demo
 
-- **Live Demo URL**: `https://your-skillswap-demo-url.vercel.app` *(Placeholder — replace after deployment)*
+- **Live Demo URL**: [https://skill-swap-three-mocha.vercel.app/](https://skill-swap-three-mocha.vercel.app/)
 
 ---
 
