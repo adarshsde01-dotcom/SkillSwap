@@ -1,0 +1,6 @@
+{
+  "name": "SkillSwap",
+  "description": "Share Skills. Exchange Time. Grow Together. A peer-to-peer time-credit skill exchange platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

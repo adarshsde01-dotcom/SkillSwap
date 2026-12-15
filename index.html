@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SkillSwap — Share Skills. Exchange Time. Grow Together.</title>
+    <meta
+      name="description"
+      content="Learn something new, teach what you know, and grow together through the power of time credits on SkillSwap."
+    />
+    <meta property="og:title" content="SkillSwap — Share Skills. Exchange Time. Grow Together." />
+    <meta
+      property="og:description"
+      content="Peer-to-peer skill exchange platform powered by time credits. Built by Adarsh Sharma."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('skillswap_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F7F8FC] text-[#171923] dark:bg-[#0B0D14] dark:text-[#F1F5F9] antialiased selection:bg-[#5146E5]/15 selection:text-[#5146E5] dark:selection:bg-[#635BFF]/25 dark:selection:text-[#A5B4FC]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
